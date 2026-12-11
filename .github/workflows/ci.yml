@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }} (${{ matrix.linkage }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC
+            os: ubuntu-latest
+            cmake_args: -DCMAKE_CXX_COMPILER=g++
+            linkage: shared
+            shared_libs: ON
+          - name: GCC
+            os: ubuntu-latest
+            cmake_args: -DCMAKE_CXX_COMPILER=g++
+            linkage: static
+            shared_libs: OFF
+          - name: Clang
+            os: ubuntu-latest
+            cmake_args: -DCMAKE_CXX_COMPILER=clang++
+            linkage: shared
+            shared_libs: ON
+          - name: Clang
+            os: ubuntu-latest
+            cmake_args: -DCMAKE_CXX_COMPILER=clang++
+            linkage: static
+            shared_libs: OFF
+          - name: MSVC
+            os: windows-2022
+            cmake_args: '-G "Visual Studio 17 2022" -A x64'
+            linkage: shared
+            shared_libs: ON
+          - name: MSVC
+            os: windows-2022
+            cmake_args: '-G "Visual Studio 17 2022" -A x64'
+            linkage: static
+            shared_libs: OFF
+          - name: ClangCL
+            os: windows-2022
+            cmake_args: '-G "Visual Studio 17 2022" -A x64 -T ClangCL'
+            linkage: shared
+            shared_libs: ON
+          - name: ClangCL
+            os: windows-2022
+            cmake_args: '-G "Visual Studio 17 2022" -A x64 -T ClangCL'
+            linkage: static
+            shared_libs: OFF
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: >-
+          cmake -S . -B build ${{ matrix.cmake_args }}
+          -DFILETX_BUILD_TESTS=ON
+          -DBUILD_SHARED_LIBS=${{ matrix.shared_libs }}
+          -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  documentation:
+    name: Doxygen API documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Doxygen
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends doxygen
+      - name: Generate API documentation
+        run: doxygen Doxyfile
